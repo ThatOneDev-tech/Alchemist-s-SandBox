@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ALCHEMIST'S SANDBOX — Studio Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+            background: #04060b; color: #e2e8f0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            touch-action: none;
+        }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        #simCanvas {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            cursor: none;
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #050811;
+        }
+        .glass {
+            background: rgba(11, 16, 28, 0.82);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+        .tool-btn { transition: all 0.12s ease; border: 1px solid transparent; }
+        .tool-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+        .tool-btn.active {
+            background: rgba(56,189,248,0.18);
+            border-color: rgba(56,189,248,0.6);
+            color: #38bdf8;
+            box-shadow: 0 0 12px rgba(56,189,248,0.3);
+        }
+        .cat-chip {
+            transition: all 0.12s ease;
+            border: 1px solid rgba(255,255,255,0.07);
+            background: rgba(15,23,42,0.55);
+        }
+        .cat-chip:hover { background: rgba(30,41,59,0.85); color: #f8fafc; }
+        .cat-chip.active {
+            background: rgba(56,189,248,0.18);
+            border-color: rgba(56,189,248,0.6);
+            color: #38bdf8;
+            box-shadow: 0 0 10px rgba(56,189,248,0.22);
+        }
+        .mat-chip {
+            transition: all 0.1s ease;
+            border: 1px solid rgba(255,255,255,0.07);
+            background: rgba(15,23,42,0.65);
+        }
+        .mat-chip:hover { border-color: rgba(255,255,255,0.25); background: rgba(30,41,59,0.9); }
+        .mat-chip.active {
+            border-color: #38bdf8;
+            background: rgba(56,189,248,0.18);
+            box-shadow: 0 0 10px rgba(56,189,248,0.35), inset 0 0 6px rgba(56,189,248,0.15);
+            color: #ffffff;
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            background: rgba(255,255,255,0.15);
+            height: 4px; border-radius: 999px; outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 11px; height: 11px; border-radius: 50%;
+            background: #38bdf8;
+            box-shadow: 0 0 8px rgba(56,189,248,0.85);
+            cursor: pointer;
+        }
+        .slim-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+        .slim-scroll::-webkit-scrollbar-track { background: transparent; }
+        .slim-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.25); border-radius: 999px; }
+        .slim-scroll::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,0.45); }
+        @keyframes fadeSlide { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        .toast-anim { animation: fadeSlide 0.18s ease-out; }
+    </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-[#04060b]">
+
+    <!-- Slim Top Studio Bar -->
+    <header class="h-12 shrink-0 z-30 glass border-t-0 border-x-0 px-3 flex items-center justify-between gap-2 overflow-x-auto slim-scroll">
+        <div class="flex items-center gap-2 shrink-0">
+            <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-400 to-fuchsia-500 flex items-center justify-center shadow-[0_0_12px_rgba(56,189,248,0.45)]">
+                <svg class="w-4 h-4 text-slate-950" viewBox="0 0 24 24" fill="currentColor"><path d="M9 3h6v2h-1v4.4l4.7 7.8A2 2 0 0 1 17 20H7a2 2 0 0 1-1.7-2.8L10 9.4V5H9V3zm2 7.2L7.4 16h9.2L13 10.2V5h-2v5.2z"/></svg>
+            </div>
+            <div class="flex flex-col leading-none">
+                <span class="text-xs font-extrabold tracking-wider bg-gradient-to-r from-cyan-300 via-sky-300 to-fuchsia-300 bg-clip-text text-transparent">ALCHEMIST'S SANDBOX</span>
+                <span class="text-[9px] font-semibold tracking-[0.2em] text-slate-400">75+ ELEMENTS • STUDIO PRO</span>
+            </div>
+        </div>
+
+        <!-- Center Simulation Controls -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button id="playPauseBtn" title="Play / Pause (Space)" class="w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 flex items-center justify-center text-xs text-cyan-300">
+                <span id="playPauseIcon">⏸</span>
+            </button>
+            <button id="stepBtn" title="Step 1 Frame" class="w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 flex items-center justify-center text-xs text-slate-200">⏭</button>
+
+            <div class="flex items-center gap-1.5 bg-slate-900/70 px-2 py-1 rounded-lg border border-slate-700/60">
+                <span class="text-[10px] uppercase text-slate-400 font-semibold">Spd</span>
+                <input id="speedSlider" type="range" min="0.25" max="3" step="0.25" value="1" class="w-14">
+                <span id="speedVal" class="text-[10px] font-mono text-cyan-300 w-7 text-right">1.0x</span>
+            </div>
+
+            <button id="gravityBtn" title="Cycle Gravity (G)" class="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 text-[11px] font-semibold text-amber-300">↓ Grav</button>
+            <button id="thermalBtn" title="Toggle Thermal Heatmap (R)" class="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 text-[11px] font-semibold text-slate-300">🌡 Thermal</button>
+
+            <div class="flex items-center gap-1 border-l border-slate-700/60 pl-1.5">
+                <button id="undoBtn" title="Undo (Ctrl+Z)" class="w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 text-xs text-slate-200 disabled:opacity-35">↩</button>
+                <button id="redoBtn" title="Redo (Ctrl+Y)" class="w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/70 text-xs text-slate-200 disabled:opacity-35">↪</button>
+            </div>
+        </div>
+
+        <!-- Right Actions -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <select id="presetSelect" class="bg-slate-900/90 hover:bg-slate-800 text-[11px] font-semibold text-sky-300 border border-slate-700/80 rounded-lg px-2 py-1 outline-none cursor-pointer">
+                <option value="">✨ Presets (10)...</option>
+                <option value="volcano">🌋 Volcano</option>
+                <option value="chemlab">🧪 Chemistry Lab</option>
+                <option value="circuit">⚡ Neon Circuit</option>
+                <option value="terrarium">🌱 Terrarium</option>
+                <option value="fireworks">🎆 Fireworks Show</option>
+                <option value="acidbath">☣️ Acid Bath</option>
+                <option value="blackhole">🌀 Black Hole Sandbox</option>
+                <option value="cryo">❄️ Cryo Freeze Lab</option>
+                <option value="flourmill">💥 Flour Mill Explosion</option>
+                <option value="sodium">🔥 Sodium vs Water</option>
+            </select>
+            <button id="saveBtn" title="Save Snapshot" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/35 text-emerald-300 text-[11px] font-semibold">Save</button>
+            <button id="loadBtn" title="Load Snapshot" class="px-2 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/30 border border-sky-500/35 text-sky-300 text-[11px] font-semibold">Load</button>
+            <button id="pngBtn" title="Download PNG" class="w-7 h-7 rounded-lg bg-fuchsia-500/15 hover:bg-fuchsia-500/30 border border-fuchsia-500/35 text-fuchsia-300 text-xs flex items-center justify-center">📷</button>
+            <button id="clearBtn" title="Clear Canvas" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/35 text-rose-300 text-[11px] font-semibold">Clear</button>
+            <button id="helpBtn" title="Shortcuts (?)" class="w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/80 text-slate-300 text-xs font-bold">?</button>
+            <button id="toggleSidebarBtn" title="Toggle Elements Sidebar" class="lg:hidden px-2 py-1 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-[11px] font-semibold">Elements</button>
+        </div>
+    </header>
+
+    <!-- Main Workspace: Full-Height Canvas + Right Sidebar -->
+    <div class="flex flex-1 min-h-0 w-full relative overflow-hidden">
+
+        <!-- Center Full-Height Canvas Container -->
+        <main class="relative flex-1 min-w-0 h-full bg-[#04060b] flex items-center justify-center overflow-hidden">
+            <canvas id="simCanvas"></canvas>
+
+            <!-- Floating Left Tool Rail -->
+            <aside class="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 glass rounded-2xl p-1.5 flex flex-col items-center gap-1">
+                <button data-tool="brush" class="tool-btn active w-8 h-8 rounded-xl flex items-center justify-center text-sm" title="Brush (B)">🖌️</button>
+                <button data-tool="erase" class="tool-btn w-8 h-8 rounded-xl flex items-center justify-center text-sm" title="Eraser (E)">🧹</button>
+                <button data-tool="eyedropper" class="tool-btn w-8 h-8 rounded-xl flex items-center justify-center text-sm" title="Eyedropper (I)">💧</button>
+                <button data-tool="line" class="tool-btn w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold" title="Line (L or Shift+Drag)">／</button>
+                <button data-tool="rect" class="tool-btn w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold" title="Rect Fill">▭</button>
+                <button data-tool="bucket" class="tool-btn w-8 h-8 rounded-xl flex items-center justify-center text-sm" title="Flood Fill (F)">🪣</button>
+                <button data-tool="spray" class="tool-btn w-8 h-8 rounded-xl flex items-center justify-center text-sm" title="Spray Brush">∴</button>
+
+                <div class="w-5 h-px bg-slate-700/70 my-0.5"></div>
+
+                <!-- Brush Shape -->
+                <button data-shape="circle" class="shape-btn tool-btn active w-7 h-6 rounded-lg flex items-center justify-center text-[11px]" title="Circle Shape">●</button>
+                <button data-shape="square" class="shape-btn tool-btn w-7 h-6 rounded-lg flex items-center justify-center text-[11px]" title="Square Shape">■</button>
+
+                <div class="w-5 h-px bg-slate-700/70 my-0.5"></div>
+
+                <!-- Brush Size -->
+                <div class="flex flex-col items-center gap-1 py-1">
+                    <span id="brushVal" class="text-[10px] font-mono text-cyan-300 font-semibold">4</span>
+                    <input id="brushSlider" type="range" min="1" max="16" value="4" class="w-12 -rotate-90 my-5">
+                    <span class="text-[8px] uppercase text-slate-400 font-bold tracking-wider">Size</span>
+                </div>
+            </aside>
+
+            <!-- Top-Left Reaction Log Toast -->
+            <div id="reactionLog" class="absolute top-3 left-14 z-20 flex flex-col items-start gap-1 pointer-events-none"></div>
+            <div id="toastMsg" class="absolute top-3 left-1/2 -translate-x-1/2 z-40 hidden glass rounded-xl px-3.5 py-1.5 text-xs font-semibold text-cyan-200 border border-cyan-500/40 toast-anim"></div>
+
+            <!-- Bottom-Left Live Inspector HUD -->
+            <div class="absolute bottom-3 left-14 z-20 glass rounded-xl px-3 py-1.5 flex items-center gap-2.5 text-[11px] font-mono pointer-events-none">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"></span>
+                    <span class="text-slate-400">FPS</span>
+                    <strong id="fpsDisplay" class="text-emerald-300 w-6">60</strong>
+                </div>
+                <span class="text-slate-700">|</span>
+                <div><span class="text-slate-400">PX</span> <strong id="countDisplay" class="text-cyan-300">0</strong></div>
+                <span class="text-slate-700">|</span>
+                <div class="flex items-center gap-1.5 min-w-[100px]">
+                    <span id="inspDot" class="w-2.5 h-2.5 rounded-sm bg-slate-700 border border-white/25"></span>
+                    <span id="inspName" class="text-slate-100 font-sans font-semibold text-[11px]">Empty</span>
+                    <span id="inspTemp" class="text-amber-300">22°C</span>
+                </div>
+            </div>
+        </main>
+
+        <!-- FULL-HEIGHT RIGHT SIDEBAR (Elements Panel, ~290px wide) -->
+        <aside id="elementsSidebar" class="w-[290px] shrink-0 h-full glass border-y-0 border-r-0 flex flex-col z-30 absolute lg:static right-0 top-0 bottom-0 translate-x-full lg:translate-x-0 transition-transform duration-200">
+            <!-- Search Bar -->
+            <div class="p-2.5 border-b border-slate-800/80 shrink-0">
+                <div class="relative">
+                    <input id="matSearch" type="text" placeholder="Search 75+ elements..." class="w-full bg-slate-900/90 border border-slate-700/80 focus:border-cyan-400 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 outline-none transition-all">
+                    <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </div>
+            </div>
+
+            <!-- 2-Row Category Tabs -->
+            <div id="categoryTabs" class="p-2 border-b border-slate-800/80 grid grid-cols-4 gap-1 shrink-0"></div>
+
+            <!-- Scrollable 2-Column Elements Grid -->
+            <div class="flex-1 min-h-0 overflow-y-auto slim-scroll p-2">
+                <div id="materialGrid" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
+
+            <!-- Compact Selected Element Info Card -->
+            <div id="infoCard" class="p-2.5 border-t border-slate-800/80 bg-slate-950/60 shrink-0">
+                <div class="flex items-center gap-2 mb-1">
+                    <span id="cardSwatch" class="w-4 h-4 rounded-md border border-white/25 shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                        <div id="cardName" class="text-xs font-bold text-white truncate">Sand</div>
+                        <div id="cardMeta" class="text-[10px] font-mono text-cyan-300/90">POWDER • Density 5</div>
+                    </div>
+                    <span id="cardCat" class="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">Powders</span>
+                </div>
+                <div id="cardTemps" class="text-[10px] font-mono text-amber-300/90 mb-1">Melt: 1700°C • Boil: —</div>
+                <p id="cardHint" class="text-[11px] text-slate-400 leading-snug">Melts into molten glass under extreme heat.</p>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Keyboard Shortcuts Modal -->
+    <div id="helpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+        <div class="glass rounded-2xl max-w-md w-full p-5 border border-slate-700/70">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-bold tracking-wider text-cyan-300 uppercase">Keyboard Shortcuts</h2>
+                <button id="closeHelpBtn" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="flex justify-between bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800"><span class="text-slate-400">Play / Pause</span><kbd class="font-mono text-cyan-300">Space</kbd></div>
+                <div class="flex justify-between bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800"><span class="text-slate-400">Thermal View</span><kbd class="font-mono text-cyan-300">R</kbd></div>
+                <div class="flex justify-between bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800"><span class="text-slate-400">Cycle Gravity</span><kbd class="font-mono text-cyan-300">G</kbd></div>
+                <div class="flex justify-between bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800"><span class="text-slate-400">Brush Size</span><kbd class="font-mono text-cyan-300">+ / -</kbd></div>
+                <div class="flex justify-between bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800"><span class="text-slate-400">Brush / Erase</span><kbd class="font-mono text-cyan-300">B / E</kbd></div>
+                <div class="flex justify-between bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800"><span class="text-slate-400">Dropper / Line</span><kbd class="font-mono text-cyan-300">I / L</kbd></div>
+                <div class="flex justify-between bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800"><span class="text-slate-400">Flood Fill</span><kbd class="font-mono text-cyan-300">F</kbd></div>
+                <div class="flex justify-between bg-slate-900/70 px-2.5 py-1.5 rounded-lg border border-slate-800"><span class="text-slate-400">Undo / Redo</span><kbd class="font-mono text-cyan-300">Ctrl+Z / Y</kbd></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ALCHEMIST'S SANDBOX — Studio Pro
+         * 260 x 180 typed-array cellular automata with 75+ elements, right-hand studio sidebar,
+         * thermal heatmap, undo/redo, reaction log, and 10 presets.
+         */
+        const GW = 260;
+        const GH = 180;
+        const SIZE = GW * GH;
+
+        // Element IDs (0 - 94)
+        const EMPTY = 0;
+        // Solids
+        const STONE=1, BRICK=2, GLASS=3, STEEL=4, WOOD=5, ICE=6, RUBBER=7, OBSIDIAN=8, SPONGE=9, DIAMOND=10, CONCRETE=11, CORK=12, WAX=13, CHARCOAL=14, CRYSTAL=15;
+        // Powders
+        const SAND=16, DIRT=17, SNOW=18, SALT=19, GUNPOWDER=20, ASH=21, SAWDUST=22, RUST=23, COAL=24, GOLD_DUST=25, GRAVEL=26, LIME=27, CLAY=28, BONE=29, FLOUR=30, SUGAR=31;
+        // Liquids
+        const WATER=32, SALTWATER=33, OIL=34, ACID=35, LAVA=36, MERCURY=37, NITROGEN=38, HONEY=39, ALCOHOL=40, MUD=41, BLOOD=42, SLIME=43, MILK=44, GASOLINE=45, BLEACH=46, MOLTEN_GOLD=47;
+        // Gases
+        const STEAM=48, SMOKE=49, METHANE=50, HYDROGEN=51, CHLORINE=52, OXYGEN=53, HELIUM=54, PROPANE=55, FOG=56, TOXIC=57, PLASMA=58;
+        // Chemistry
+        const FIRE=59, SPARK=60, THERMITE=61, C4=62, TNT=63, SODIUM=64, POTASSIUM=65, PHOSPHORUS=66, CATALYST=67, ACID_GAS=68, FROST=69;
+        // Tech & Wires
+        const WIRE=70, BATTERY=71, LED=72, LASER=73, HEATER=74, COOLER=75, PIPE=76, CONV_R=77, CONV_L=78, PISTON=79, FAN=80, VOID_DRAIN=81, LASER_BEAM=82;
+        // Life & Chaos
+        const PLANT=83, GRASS=84, VINE=85, ALGAE=86, TERMITE=87, ANT=88, VIRUS=89, FISH=90, FIREFLY=91, BLACK_HOLE=92, WHITE_HOLE=93, NUKE=94, FIREWORK=95, SUPERNOVA=96, METEOR=97;
+
+        const MATS = {
+            [EMPTY]:       { name:'Empty',       c:0x050811, hex:'#050811', cat:'none',      state:'gas',    d:0,    t:22,   melt:'—',     boil:'—',      hint:'' },
+            // SOLIDS
+            [STONE]:       { name:'Stone',       c:0x64748b, hex:'#64748b', cat:'Solids',    state:'solid',  d:10,   t:22,   melt:'1200°C',boil:'—',      hint:'Durable structural rock.' },
+            [BRICK]:       { name:'Brick',       c:0xb45309, hex:'#b45309', cat:'Solids',    state:'solid',  d:10,   t:22,   melt:'1500°C',boil:'—',      hint:'Formed from heated Clay.' },
+            [GLASS]:       { name:'Glass',       c:0x7dd3fc, hex:'#7dd3fc', cat:'Solids',    state:'solid',  d:10,   t:22,   melt:'1400°C',boil:'—',      hint:'Acid-proof; lasers pass through.' },
+            [STEEL]:       { name:'Steel',       c:0x94a3b8, hex:'#94a3b8', cat:'Solids',    state:'solid',  d:10,   t:22,   melt:'1500°C',boil:'—',      hint:'Conducts electricity & rusts in water.' },
+            [WOOD]:        { name:'Wood',        c:0x8b5a2b, hex:'#8b5a2b', cat:'Solids',    state:'solid',  d:10,   t:22,   flam:0.04, melt:'—', boil:'—', hint:'Flammable; eaten by Termites.' },
+            [ICE]:         { name:'Ice',         c:0xbae6fd, hex:'#bae6fd', cat:'Solids',    state:'solid',  d:10,   t:-15,  melt:'0°C',   boil:'100°C',  hint:'Melts into Water when warmed.' },
+            [RUBBER]:      { name:'Rubber',      c:0x334155, hex:'#475569', cat:'Solids',    state:'solid',  d:10,   t:22,   flam:0.02, melt:'260°C', boil:'—', hint:'Insulator that blocks electricity.' },
+            [OBSIDIAN]:    { name:'Obsidian',    c:0x4c1d95, hex:'#5b21b6', cat:'Solids',    state:'solid',  d:10,   t:40,   melt:'—',     boil:'—',      hint:'Blast-resistant volcanic glass.' },
+            [SPONGE]:      { name:'Sponge',      c:0xeab308, hex:'#eab308', cat:'Solids',    state:'solid',  d:10,   t:22,   flam:0.05, melt:'—', boil:'—', hint:'Absorbs nearby liquids.' },
+            [DIAMOND]:     { name:'Diamond',     c:0x67e8f9, hex:'#67e8f9', cat:'Solids',    state:'solid',  d:10,   t:22,   glow:1, melt:'—', boil:'—', hint:'Indestructible except Black Hole/Nuke.' },
+            [CONCRETE]:    { name:'Concrete',    c:0x9ca3af, hex:'#9ca3af', cat:'Solids',    state:'solid',  d:10,   t:22,   melt:'—',     boil:'—',      hint:'Heavy blast-resistant wall.' },
+            [CORK]:        { name:'Cork',        c:0xc28b59, hex:'#c28b59', cat:'Solids',    state:'solid',  d:10,   t:22,   flam:0.06, melt:'—', boil:'—', hint:'Lightweight flammable wood.' },
+            [WAX]:         { name:'Wax',         c:0xfef08a, hex:'#fef08a', cat:'Solids',    state:'solid',  d:10,   t:22,   flam:0.03, melt:'65°C', boil:'—', hint:'Slow-burning candle wax.' },
+            [CHARCOAL]:    { name:'Charcoal',    c:0x27272a, hex:'#3f3f46', cat:'Solids',    state:'solid',  d:10,   t:22,   flam:0.08, melt:'—', boil:'—', hint:'Burns long and hot.' },
+            [CRYSTAL]:     { name:'Crystal',     c:0x22d3ee, hex:'#22d3ee', cat:'Solids',    state:'solid',  d:10,   t:22,   glow:1, melt:'—', boil:'—', hint:'Grows slowly in Water/Saltwater.' },
+            // POWDERS
+            [SAND]:        { name:'Sand',        c:0xf4d03f, hex:'#f4d03f', cat:'Powders',   state:'powder', d:5,    t:22,   melt:'1400°C',boil:'—',      hint:'Melts into Glass in extreme heat.' },
+            [DIRT]:        { name:'Dirt',        c:0x7c4a2d, hex:'#7c4a2d', cat:'Powders',   state:'powder', d:5,    t:20,   melt:'—',     boil:'—',      hint:'Turns into Mud when wet.' },
+            [SNOW]:        { name:'Snow',        c:0xf8fafc, hex:'#f8fafc', cat:'Powders',   state:'powder', d:3,    t:-8,   melt:'0°C',   boil:'100°C',  hint:'Light powder that melts to Water.' },
+            [SALT]:        { name:'Salt',        c:0xe2e8f0, hex:'#e2e8f0', cat:'Powders',   state:'powder', d:5,    t:22,   melt:'801°C', boil:'—',      hint:'Dissolves in Water into Saltwater.' },
+            [GUNPOWDER]:   { name:'Gunpowder',   c:0x3f3f46, hex:'#52525b', cat:'Powders',   state:'powder', d:5,    t:22,   flam:0.9,  melt:'—', boil:'—', hint:'Explosive black powder.' },
+            [ASH]:         { name:'Ash',         c:0x71717a, hex:'#71717a', cat:'Powders',   state:'powder', d:3,    t:35,   melt:'—',     boil:'—',      hint:'Lightweight byproduct of fire.' },
+            [SAWDUST]:     { name:'Sawdust',     c:0xd9a066, hex:'#d9a066', cat:'Powders',   state:'powder', d:3,    t:22,   flam:0.35, melt:'—', boil:'—', hint:'Highly flammable wood dust.' },
+            [RUST]:        { name:'Rust',        c:0x9a3412, hex:'#9a3412', cat:'Powders',   state:'powder', d:5,    t:22,   melt:'—',     boil:'—',      hint:'Corroded steel flakes.' },
+            [COAL]:        { name:'Coal',        c:0x18181b, hex:'#27272a', cat:'Powders',   state:'powder', d:5,    t:22,   flam:0.12, melt:'—', boil:'—', hint:'Combustible mineral fuel.' },
+            [GOLD_DUST]:   { name:'Gold Dust',   c:0xfbbf24, hex:'#fbbf24', cat:'Powders',   state:'powder', d:8,    t:22,   glow:1, melt:'1064°C',boil:'—', hint:'Melts into Molten Gold.' },
+            [GRAVEL]:      { name:'Gravel',      c:0x6b7280, hex:'#6b7280', cat:'Powders',   state:'powder', d:7,    t:22,   melt:'—',     boil:'—',      hint:'Heavy coarse stone grains.' },
+            [LIME]:        { name:'Lime',        c:0xf1f5f9, hex:'#cbd5e1', cat:'Powders',   state:'powder', d:5,    t:22,   melt:'—',     boil:'—',      hint:'Reacts with Water with intense heat!' },
+            [CLAY]:        { name:'Clay',        c:0xa16207, hex:'#a16207', cat:'Powders',   state:'powder', d:5,    t:22,   melt:'800°C', boil:'—',      hint:'Bakes into solid Brick when heated.' },
+            [BONE]:        { name:'Bone',        c:0xfef3c7, hex:'#fef3c7', cat:'Powders',   state:'powder', d:5,    t:22,   melt:'—',     boil:'—',      hint:'Organic calcium mineral.' },
+            [FLOUR]:       { name:'Flour',       c:0xfef9c3, hex:'#fef9c3', cat:'Powders',   state:'powder', d:3,    t:22,   flam:0.85, melt:'—', boil:'—', hint:'Explodes violently near Fire!' },
+            [SUGAR]:       { name:'Sugar',       c:0xffffff, hex:'#f8fafc', cat:'Powders',   state:'powder', d:4,    t:22,   flam:0.18, melt:'186°C', boil:'—', hint:'Sweet crystals that burn.' },
+            // LIQUIDS
+            [WATER]:       { name:'Water',       c:0x3b82f6, hex:'#3b82f6', cat:'Liquids',   state:'liquid', d:2,    t:20,   cond:1, melt:'0°C', boil:'100°C', hint:'Extinguishes fire; reacts with Sodium.' },
+            [SALTWATER]:   { name:'Saltwater',   c:0x0ea5e9, hex:'#0ea5e9', cat:'Liquids',   state:'liquid', d:2.4,  t:20,   cond:1, melt:'-2°C',boil:'102°C', hint:'Grows Crystal & conducts electricity.' },
+            [OIL]:         { name:'Oil',         c:0x78350f, hex:'#92400e', cat:'Liquids',   state:'liquid', d:1,    t:22,   flam:0.25, melt:'—', boil:'300°C', hint:'Floats on Water & burns fiercely.' },
+            [ACID]:        { name:'Acid',        c:0x84cc16, hex:'#84cc16', cat:'Liquids',   state:'liquid', d:2,    t:26,   glow:1, melt:'—', boil:'—', hint:'Dissolves most solids into toxic gas.' },
+            [LAVA]:        { name:'Lava',        c:0xf97316, hex:'#f97316', cat:'Liquids',   state:'liquid', d:3.5,  t:1150, glow:1, melt:'—', boil:'—', hint:'Turns to Obsidian with Water.' },
+            [MERCURY]:     { name:'Mercury',     c:0xcbd5e1, hex:'#cbd5e1', cat:'Liquids',   state:'liquid', d:8.5,  t:22,   cond:1, melt:'-39°C',boil:'357°C', hint:'Ultra-dense conductive liquid metal.' },
+            [NITROGEN]:    { name:'Liq. N2',     c:0x67e8f9, hex:'#67e8f9', cat:'Liquids',   state:'liquid', d:1.8,  t:-196, glow:1, melt:'—', boil:'-196°C', hint:'Freezes Water & cools Lava instantly.' },
+            [HONEY]:       { name:'Honey',       c:0xd97706, hex:'#d97706', cat:'Liquids',   state:'liquid', d:3.2,  t:22,   melt:'—',     boil:'—',      hint:'Thick, slow-flowing viscous fluid.' },
+            [ALCOHOL]:     { name:'Alcohol',     c:0xa5f3fc, hex:'#a5f3fc', cat:'Liquids',   state:'liquid', d:1.2,  t:22,   flam:0.65, melt:'—', boil:'78°C', hint:'Volatile fuel with crisp flame.' },
+            [MUD]:         { name:'Mud',         c:0x5c3a21, hex:'#5c3a21', cat:'Liquids',   state:'liquid', d:3.5,  t:20,   melt:'—',     boil:'—',      hint:'Wet Dirt slurry.' },
+            [BLOOD]:       { name:'Blood',       c:0xbe123c, hex:'#e11d48', cat:'Liquids',   state:'liquid', d:2.2,  t:37,   melt:'—',     boil:'—',      hint:'Organic viscous liquid.' },
+            [SLIME]:       { name:'Slime',       c:0x4ade80, hex:'#4ade80', cat:'Liquids',   state:'liquid', d:2.8,  t:22,   glow:1, melt:'—', boil:'—', hint:'Sticky goo; neutralized by Bleach.' },
+            [MILK]:        { name:'Milk',        c:0xf8fafc, hex:'#e2e8f0', cat:'Liquids',   state:'liquid', d:2.1,  t:12,   melt:'—',     boil:'100°C',  hint:'Opaque dairy liquid.' },
+            [GASOLINE]:    { name:'Gasoline',    c:0xfacc15, hex:'#eab308', cat:'Liquids',   state:'liquid', d:0.9,  t:22,   flam:0.85, melt:'—', boil:'—', hint:'Extremely volatile explosive fuel.' },
+            [BLEACH]:      { name:'Bleach',      c:0xbae6fd, hex:'#bae6fd', cat:'Liquids',   state:'liquid', d:2.1,  t:22,   melt:'—',     boil:'—',      hint:'Neutralizes Acid, Slime & Virus.' },
+            [MOLTEN_GOLD]: { name:'Molten Gold', c:0xf59e0b, hex:'#f59e0b', cat:'Liquids',   state:'liquid', d:8,    t:1100, glow:1, melt:'—', boil:'—', hint:'Cools back into Gold Dust.' },
+            // GASES
+            [STEAM]:       { name:'Steam',       c:0xcbd5e1, hex:'#cbd5e1', cat:'Gases',     state:'gas',    d:-2,   t:110,  melt:'—',     boil:'—',      hint:'Condenses back into Water.' },
+            [SMOKE]:       { name:'Smoke',       c:0x52525b, hex:'#52525b', cat:'Gases',     state:'gas',    d:-1,   t:75,   melt:'—',     boil:'—',      hint:'Rising combustion plume.' },
+            [METHANE]:     { name:'Methane',     c:0x34d399, hex:'#34d399', cat:'Gases',     state:'gas',    d:-2,   t:22,   flam:0.88, melt:'—', boil:'—', hint:'Explosive greenhouse gas.' },
+            [HYDROGEN]:    { name:'Hydrogen',    c:0xfbcfe8, hex:'#fbcfe8', cat:'Gases',     state:'gas',    d:-3,   t:22,   flam:0.95, melt:'—', boil:'—', hint:'Fast-rising explosive gas.' },
+            [CHLORINE]:    { name:'Chlorine',    c:0x84cc16, hex:'#a3e635', cat:'Gases',     state:'gas',    d:1,    t:22,   melt:'—',     boil:'—',      hint:'Heavy toxic green vapor.' },
+            [OXYGEN]:      { name:'Oxygen',      c:0x7dd3fc, hex:'#bae6fd', cat:'Gases',     state:'gas',    d:-1,   t:22,   melt:'—',     boil:'—',      hint:'Supercharges nearby fires.' },
+            [HELIUM]:      { name:'Helium',      c:0xe0f2fe, hex:'#e0f2fe', cat:'Gases',     state:'gas',    d:-4,   t:22,   melt:'—',     boil:'—',      hint:'Ultra-light rising noble gas.' },
+            [PROPANE]:     { name:'Propane',     c:0xa78bfa, hex:'#a78bfa', cat:'Gases',     state:'gas',    d:0.5,  t:22,   flam:0.9,  melt:'—', boil:'—', hint:'Heavy flammable fuel gas.' },
+            [FOG]:         { name:'Fog',         c:0x94a3b8, hex:'#94a3b8', cat:'Gases',     state:'gas',    d:0,    t:14,   melt:'—',     boil:'—',      hint:'Cool drifting mist.' },
+            [TOXIC]:       { name:'Toxic Fumes', c:0xa3e635, hex:'#84cc16', cat:'Gases',     state:'gas',    d:-1,   t:32,   melt:'—',     boil:'—',      hint:'Corrosive acid reaction byproduct.' },
+            [PLASMA]:      { name:'Plasma',      c:0xe879f9, hex:'#e879f9', cat:'Gases',     state:'energy', d:-2,   t:4500, glow:1, melt:'—', boil:'—', hint:'Superheated ionized state.' },
+            // CHEMISTRY
+            [FIRE]:        { name:'Fire',        c:0xef4444, hex:'#ef4444', cat:'Chemistry', state:'gas',    d:-1,   t:680,  glow:1, melt:'—', boil:'—', hint:'Ignites fuels & boils water.' },
+            [SPARK]:       { name:'Spark',       c:0xfef08a, hex:'#fef08a', cat:'Chemistry', state:'energy', d:0,    t:340,  glow:1, melt:'—', boil:'—', hint:'Triggers explosives & powers wires.' },
+            [THERMITE]:    { name:'Thermite',    c:0x991b1b, hex:'#dc2626', cat:'Chemistry', state:'powder', d:6,    t:22,   flam:0.55, melt:'—', boil:'—', hint:'Burns intensely into Lava through Steel.' },
+            [C4]:          { name:'C4',          c:0xd946ef, hex:'#d946ef', cat:'Chemistry', state:'solid',  d:10,   t:22,   flam:0.8,  melt:'—', boil:'—', hint:'High explosive; triggered by spark/fire.' },
+            [TNT]:         { name:'TNT',         c:0xdc2626, hex:'#ef4444', cat:'Chemistry', state:'solid',  d:10,   t:22,   flam:0.85, melt:'—', boil:'—', hint:'Classic chain-reaction explosive.' },
+            [SODIUM]:      { name:'Sodium',      c:0xe2e8f0, hex:'#cbd5e1', cat:'Chemistry', state:'powder', d:5,    t:22,   melt:'98°C',  boil:'—', hint:'Explodes violently on contact with Water!' },
+            [POTASSIUM]:   { name:'Potassium',   c:0xc084fc, hex:'#c084fc', cat:'Chemistry', state:'powder', d:5,    t:22,   melt:'63°C',  boil:'—', hint:'Purple Plasma burst on contact with Water!' },
+            [PHOSPHORUS]:  { name:'Phosphorus',  c:0xfb923c, hex:'#fb923c', cat:'Chemistry', state:'powder', d:5,    t:45,   glow:1, flam:0.9, melt:'—', boil:'—', hint:'Self-ignites in open air!' },
+            [CATALYST]:    { name:'Catalyst',    c:0xf43f5e, hex:'#fb7185', cat:'Chemistry', state:'powder', d:5,    t:25,   glow:1, melt:'—', boil:'—', hint:'Supercharges Fire into Plasma.' },
+            [ACID_GAS]:    { name:'Acid Gas',    c:0xbef264, hex:'#bef264', cat:'Chemistry', state:'gas',    d:-1,   t:30,   glow:1, melt:'—', boil:'—', hint:'Dissolves solids it touches.' },
+            [FROST]:       { name:'Frost',       c:0xe0f2fe, hex:'#bae6fd', cat:'Chemistry', state:'powder', d:3,    t:-45,  melt:'0°C',   boil:'—', hint:'Chills & freezes nearby Water.' },
+            // TECH & WIRES
+            [WIRE]:        { name:'Copper Wire', c:0xd97706, hex:'#f59e0b', cat:'Tech',      state:'solid',  d:10,   t:22,   cond:1, melt:'—', boil:'—', hint:'Carries electricity from Batteries.' },
+            [BATTERY]:     { name:'Battery',     c:0xfacc15, hex:'#facc15', cat:'Tech',      state:'solid',  d:10,   t:28,   cond:1, glow:1, melt:'—', boil:'—', hint:'Constant power source.' },
+            [LED]:         { name:'LED',         c:0x334155, hex:'#38bdf8', cat:'Tech',      state:'solid',  d:10,   t:24,   cond:1, glow:1, melt:'—', boil:'—', hint:'Glows in neon colors when powered.' },
+            [LASER]:       { name:'Laser Emit.', c:0xbe123c, hex:'#fb7185', cat:'Tech',      state:'solid',  d:10,   t:35,   cond:1, glow:1, melt:'—', boil:'—', hint:'Fires a cutting beam right when powered.' },
+            [HEATER]:      { name:'Heater',      c:0xdc2626, hex:'#ef4444', cat:'Tech',      state:'solid',  d:10,   t:580,  cond:1, glow:1, melt:'—', boil:'—', hint:'Radiates intense heat when powered.' },
+            [COOLER]:      { name:'Cooler',      c:0x0284c7, hex:'#38bdf8', cat:'Tech',      state:'solid',  d:10,   t:-110, cond:1, glow:1, melt:'—', boil:'—', hint:'Freezes nearby fluids when powered.' },
+            [PIPE]:        { name:'Spawner',     c:0x2dd4bf, hex:'#2dd4bf', cat:'Tech',      state:'solid',  d:10,   t:22,   melt:'—', boil:'—', hint:'Copies whatever element lands above it.' },
+            [CONV_R]:      { name:'Conv. Right', c:0x38bdf8, hex:'#0284c7', cat:'Tech',      state:'solid',  d:10,   t:22,   melt:'—', boil:'—', hint:'Pushes particles above it to the right.' },
+            [CONV_L]:      { name:'Conv. Left',  c:0x818cf8, hex:'#6366f1', cat:'Tech',      state:'solid',  d:10,   t:22,   melt:'—', boil:'—', hint:'Pushes particles above it to the left.' },
+            [PISTON]:      { name:'Piston/Push', c:0x94a3b8, hex:'#64748b', cat:'Tech',      state:'solid',  d:10,   t:22,   cond:1, melt:'—', boil:'—', hint:'Launches nearby matter upward when powered.' },
+            [FAN]:         { name:'Fan',         c:0x22d3ee, hex:'#06b6d4', cat:'Tech',      state:'solid',  d:10,   t:22,   melt:'—', boil:'—', hint:'Blows particles upward in a draft.' },
+            [VOID_DRAIN]:  { name:'Void Drain',  c:0x1e1b4b, hex:'#312e81', cat:'Tech',      state:'solid',  d:10,   t:-50,  melt:'—', boil:'—', hint:'Silently deletes touching particles.' },
+            [LASER_BEAM]:  { name:'Laser Beam',  c:0xff2266, hex:'#ff2266', cat:'none',      state:'energy', d:0,    t:1200, glow:1, melt:'—', boil:'—', hint:'' },
+            // LIFE & CHAOS
+            [PLANT]:       { name:'Plant',       c:0x22c55e, hex:'#22c55e', cat:'Life',      state:'solid',  d:10,   t:22,   flam:0.08, melt:'—', boil:'—', hint:'Slowly grows toward water.' },
+            [GRASS]:       { name:'Grass',       c:0x4ade80, hex:'#4ade80', cat:'Life',      state:'solid',  d:10,   t:22,   flam:0.12, melt:'—', boil:'—', hint:'Spreads across damp Dirt.' },
+            [VINE]:        { name:'Vine',        c:0x15803d, hex:'#16a34a', cat:'Life',      state:'solid',  d:10,   t:22,   flam:0.09, melt:'—', boil:'—', hint:'Grows downward from ceilings.' },
+            [ALGAE]:       { name:'Algae',       c:0x10b981, hex:'#10b981', cat:'Life',      state:'solid',  d:10,   t:20,   melt:'—', boil:'—', hint:'Spreads slowly underwater.' },
+            [TERMITE]:     { name:'Termite',     c:0xfb923c, hex:'#fb923c', cat:'Life',      state:'life',   d:5,    t:24,   melt:'—', boil:'—', hint:'Chews through Wood structures.' },
+            [ANT]:         { name:'Ant',         c:0xf43f5e, hex:'#f43f5e', cat:'Life',      state:'life',   d:5,    t:24,   melt:'—', boil:'—', hint:'Digs tunnels in Sand & Dirt.' },
+            [VIRUS]:       { name:'Virus',       c:0xa855f7, hex:'#a855f7', cat:'Life',      state:'life',   d:5,    t:30,   glow:1, melt:'—', boil:'—', hint:'Infects matter; cured by Bleach.' },
+            [FISH]:        { name:'Fish',        c:0x38bdf8, hex:'#fb923c', cat:'Life',      state:'life',   d:2,    t:18,   glow:1, melt:'—', boil:'—', hint:'Swims peacefully inside Water.' },
+            [FIREFLY]:     { name:'Firefly',     c:0xfde047, hex:'#fde047', cat:'Life',      state:'life',   d:0,    t:28,   glow:1, melt:'—', boil:'—', hint:'Glowing drifting night bug.' },
+            [BLACK_HOLE]:  { name:'Black Hole',  c:0x0f172a, hex:'#6366f1', cat:'Life',      state:'solid',  d:10,   t:-273, glow:1, melt:'—', boil:'—', hint:'Pulls in & devours everything.' },
+            [WHITE_HOLE]:  { name:'White Hole',  c:0xf8fafc, hex:'#f8fafc', cat:'Life',      state:'solid',  d:10,   t:5000, glow:1, melt:'—', boil:'—', hint:'Repels matter & emits energy.' },
+            [NUKE]:        { name:'Nuke',        c:0x84cc16, hex:'#bef264', cat:'Life',      state:'solid',  d:10,   t:30,   flam:0.9, glow:1, melt:'—', boil:'—', hint:'Massive Plasma detonation.' },
+            [FIREWORK]:    { name:'Firework',    c:0xfb7185, hex:'#fb7185', cat:'Life',      state:'fun',    d:5,    t:40,   glow:1, melt:'—', boil:'—', hint:'Launches skyward & bursts in color.' },
+            [SUPERNOVA]:   { name:'Supernova',   c:0xf472b6, hex:'#f472b6', cat:'Life',      state:'solid',  d:10,   t:9999, glow:1, melt:'—', boil:'—', hint:'Collapses into a massive Plasma wave.' },
+            [METEOR]:      { name:'Meteor',      c:0xf97316, hex:'#ea580c', cat:'Life',      state:'powder', d:9,    t:1400, glow:1, melt:'—', boil:'—', hint:'Blazing rock that explodes on impact.' },
+        };
+
+        const CATEGORIES = [
+            { id:'All', label:'All' },
+            { id:'Solids', label:'Solids' },
+            { id:'Powders', label:'Powders' },
+            { id:'Liquids', label:'Liquids' },
+            { id:'Gases', label:'Gases' },
+            { id:'Chemistry', label:'Chem' },
+            { id:'Tech', label:'Tech' },
+            { id:'Life', label:'Life' },
+        ];
+
+        // Typed-array Grids
+        const grid = new Uint8Array(SIZE);
+        const colorVar = new Int8Array(SIZE);
+        const data = new Uint8Array(SIZE);
+        const charge = new Uint8Array(SIZE);
+        const temp = new Float32Array(SIZE);
+        temp.fill(22);
+        const updated = new Uint8Array(SIZE);
+
+        // Undo / Redo Stacks
+        const undoStack = [], redoStack = [];
+        const MAX_UNDO = 15;
+        function pushUndo() {
+            undoStack.push(new Uint8Array(grid));
+            if (undoStack.length > MAX_UNDO) undoStack.shift();
+            redoStack.length = 0;
+            updateUndoBtns();
+        }
+        function updateUndoBtns() {
+            document.getElementById('undoBtn').disabled = !undoStack.length;
+            document.getElementById('redoBtn').disabled = !redoStack.length;
+        }
+
+        // Canvas setup
+        const canvas = document.getElementById('simCanvas');
+        canvas.width = GW; canvas.height = GH;
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const imgData = ctx.createImageData(GW, GH);
+        const buf32 = new Uint32Array(imgData.data.buffer);
+
+        // State
+        let activeCat = 'Powders';
+        let activeMat = SAND;
+        let activeTool = 'brush'; // brush, erase, eyedropper, line, rect, bucket, spray
+        let brushShape = 'circle';
+        let brushSize = 4;
+        let isPaused = false, simSpeed = 1, speedAccum = 0;
+        let gravityDir = 1, thermalView = false;
+        let isDrawing = false, isRightClick = false;
+        let dragStart = null;
+        let pointerPos = { x: -1, y: -1 };
+        let frameCount = 0, lastReactionTime = 0;
+
+        const idx = (x, y) => y * GW + x;
+        const inB = (x, y) => x >= 0 && x < GW && y >= 0 && y < GH;
+        const DIRS = [[0,-1],[0,1],[-1,0],[1,0]];
+
+        function showToast(msg) {
+            const el = document.getElementById('toastMsg');
+            el.textContent = msg; el.classList.remove('hidden');
+            clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('hidden'), 1800);
+        }
+        function logReaction(label) {
+            const now = performance.now();
+            if (now - lastReactionTime < 1200) return;
+            lastReactionTime = now;
+            const log = document.getElementById('reactionLog');
+            const badge = document.createElement('div');
+            badge.className = 'glass toast-anim px-2.5 py-1 rounded-lg text-[10px] font-mono text-amber-200 border border-amber-400/35';
+            badge.textContent = `⚡ ${label}`;
+            log.prepend(badge);
+            while (log.children.length > 3) log.lastChild.remove();
+            setTimeout(() => badge.remove(), 2600);
+        }
+
+        function setCell(x, y, mat, extra = 0) {
+            if (!inB(x, y)) return;
+            const i = idx(x, y);
+            grid[i] = mat; charge[i] = 0;
+            colorVar[i] = (Math.random() * 24 - 12) | 0;
+            temp[i] = MATS[mat].t ?? 22;
+            if (mat === FIRE) data[i] = 18 + ((Math.random() * 24) | 0);
+            else if (mat === SMOKE || mat === TOXIC || mat === FOG) data[i] = 45 + ((Math.random() * 60) | 0);
+            else if (mat === STEAM) data[i] = 55 + ((Math.random() * 65) | 0);
+            else if (mat === SPARK) data[i] = 10 + ((Math.random() * 12) | 0);
+            else if (mat === PLASMA) data[i] = 16 + ((Math.random() * 18) | 0);
+            else if (mat === LASER_BEAM) data[i] = 4;
+            else if (mat === FIREWORK) data[i] = 28 + ((Math.random() * 35) | 0);
+            else if (mat === MOLTEN_GOLD) data[i] = 140 + ((Math.random() * 100) | 0);
+            else data[i] = extra;
+        }
+        function swap(i1, i2) {
+            let t = grid[i1]; grid[i1] = grid[i2]; grid[i2] = t;
+            t = colorVar[i1]; colorVar[i1] = colorVar[i2]; colorVar[i2] = t;
+            t = data[i1]; data[i1] = data[i2]; data[i2] = t;
+            t = charge[i1]; charge[i1] = charge[i2]; charge[i2] = t;
+            let ft = temp[i1]; temp[i1] = temp[i2]; temp[i2] = ft;
+            updated[i1] = 1; updated[i2] = 1;
+        }
+        function explode(cx, cy, r, mat = FIRE, smoke = SMOKE, label = '') {
+            if (label) logReaction(label);
+            // Iterative queue to prevent stack overflow on large chain reactions (C4, TNT, Nuke)
+            const queue = [[cx, cy, r, mat, smoke]];
+            let head = 0;
+            const maxBlasts = 80;
+            while (head < queue.length && head < maxBlasts) {
+                const [bcx, bcy, br, bmat, bsmoke] = queue[head++];
+                const r2 = br * br;
+                for (let dy = -br; dy <= br; dy++) for (let dx = -br; dx <= br; dx++) {
+                    if (dx*dx + dy*dy > r2) continue;
+                    const nx = bcx + dx, ny = bcy + dy;
+                    if (!inB(nx, ny)) continue;
+                    const ni = idx(nx, ny), nm = grid[ni];
+                    if (nm === DIAMOND || nm === BLACK_HOLE || nm === OBSIDIAN) continue;
+                    if ((nm === C4 || nm === TNT) && Math.random() < 0.7) {
+                        setCell(nx, ny, FIRE);
+                        if (queue.length < maxBlasts) queue.push([nx, ny, 9, FIRE, SMOKE]);
+                    } else if (nm === NUKE && Math.random() < 0.6) {
+                        setCell(nx, ny, PLASMA);
+                        if (queue.length < maxBlasts) queue.push([nx, ny, 22, PLASMA, TOXIC]);
+                    } else {
+                        setCell(nx, ny, Math.random() < 0.78 ? (Math.random() < 0.28 ? bsmoke : bmat) : EMPTY);
+                    }
+                }
+            }
+        }
+        function explodeFirework(cx, cy) {
+            const r = 10 + ((Math.random() * 8) | 0), r2 = r * r;
+            const choices = [SPARK, PLASMA, FIRE, ACID, NITROGEN, CRYSTAL, FIREFLY];
+            const bm = choices[(Math.random() * choices.length) | 0];
+            for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+                if (dx*dx + dy*dy <= r2 && Math.random() < 0.45) {
+                    const nx = cx + dx, ny = cy + dy;
+                    if (inB(nx, ny) && grid[idx(nx, ny)] === EMPTY) setCell(nx, ny, Math.random() < 0.7 ? bm : SPARK);
+                }
+            }
+        }
+        function floodFill(sx, sy, target) {
+            if (!inB(sx, sy)) return;
+            const start = grid[idx(sx, sy)];
+            if (start === target) return;
+            const st = [[sx, sy]]; let cnt = 0;
+            while (st.length && cnt < 6000) {
+                const [x, y] = st.pop();
+                if (!inB(x, y)) continue;
+                const i = idx(x, y);
+                if (grid[i] !== start) continue;
+                setCell(x, y, target); cnt++;
+                st.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+            }
+        }
+
+        function packABGR(rgb, shift) {
+            let r = ((rgb >> 16) & 255) + shift, g = ((rgb >> 8) & 255) + shift, b = (rgb & 255) + shift;
+            r = r < 0 ? 0 : (r > 255 ? 255 : r); g = g < 0 ? 0 : (g > 255 ? 255 : g); b = b < 0 ? 0 : (b > 255 ? 255 : b);
+            return (255 << 24) | (b << 16) | (g << 8) | r;
+        }
+        function tempToABGR(t) {
+            let r = 0, g = 0, b = 0;
+            if (t < 22) {
+                const k = Math.min(1, (22 - t) / 200);
+                r = 12 * (1 - k); g = 22 + 180 * k; b = 45 + 210 * k;
+            } else {
+                const k = Math.min(1, (t - 22) / 950);
+                if (k < 0.35) { const p = k / 0.35; r = 15 + 180 * p; g = 20 + 20 * p; b = 40 + 40 * (1 - p); }
+                else if (k < 0.7) { const p = (k - 0.35) / 0.35; r = 195 + 60 * p; g = 40 + 160 * p; b = 10; }
+                else { const p = (k - 0.7) / 0.3; r = 255; g = 200 + 55 * p; b = 10 + 230 * p; }
+            }
+            return (255 << 24) | ((b | 0) << 16) | ((g | 0) << 8) | (r | 0);
+        }
+
+        function render() {
+            let count = 0;
+            for (let i = 0; i < SIZE; i++) {
+                const m = grid[i];
+                if (m !== EMPTY) count++;
+                if (thermalView) { buf32[i] = tempToABGR(temp[i]); continue; }
+                if (m === EMPTY) { buf32[i] = 0xff110805; continue; }
+                const meta = MATS[m];
+                let rgb = meta.c, shift = colorVar[i], ch = charge[i];
+                if (m === FIRE) { rgb = data[i] > 24 ? 0xfef08a : (data[i] > 12 ? 0xf97316 : 0xef4444); shift = ((Math.random()*24)|0) - 10; }
+                else if (m === LAVA || m === MOLTEN_GOLD) shift += Math.sin(frameCount * 0.1 + i * 0.13) * 18;
+                else if (m === SPARK || m === PLASMA || m === LASER_BEAM || m === FIREFLY) shift = (Math.random() * 45) | 0;
+                else if (m === WIRE && ch > 0) { rgb = 0xfef08a; shift = 22; }
+                else if (m === LED) { if (ch > 0) { const lc = [0x38bdf8,0xf472b6,0x4ade80,0xfacc15]; rgb = lc[(i+(frameCount>>4))%4]; shift = 34; } else rgb = 0x1e293b; }
+                else if (m === HEATER && ch > 0) { rgb = 0xff4500; shift = 28; }
+                else if (m === COOLER && ch > 0) { rgb = 0x38bdf8; shift = 30; }
+                else if (m === BLACK_HOLE) rgb = ((frameCount>>1)+i)%11===0 ? 0x6366f1 : 0x05030a;
+                else if (m === WHITE_HOLE) rgb = ((frameCount>>1)+i)%9===0 ? 0x38bdf8 : 0xffffff;
+                else if (m === PIPE && data[i] > 0) rgb = (frameCount>>2)&1 ? 0x2dd4bf : MATS[data[i]].c;
+                else if (m === SPONGE && data[i] > 0) shift -= Math.min(40, data[i]*8);
+                else if (meta.glow) shift += 10;
+                buf32[i] = packABGR(rgb, shift | 0);
+            }
+            ctx.putImageData(imgData, 0, 0);
+
+            // Live cursor preview
+            if (pointerPos.x >= 0 && pointerPos.y >= 0) {
+                const erasing = isRightClick || activeTool === 'erase';
+                ctx.strokeStyle = erasing ? 'rgba(248,113,113,0.95)' : (activeTool === 'eyedropper' ? 'rgba(250,204,21,0.95)' : 'rgba(56,189,248,0.9)');
+                ctx.lineWidth = 0.7;
+                if (dragStart && activeTool === 'line') {
+                    ctx.beginPath(); ctx.moveTo(dragStart.x+0.5, dragStart.y+0.5); ctx.lineTo(pointerPos.x+0.5, pointerPos.y+0.5); ctx.stroke();
+                } else if (dragStart && activeTool === 'rect') {
+                    ctx.strokeRect(Math.min(dragStart.x, pointerPos.x)+0.5, Math.min(dragStart.y, pointerPos.y)+0.5, Math.abs(pointerPos.x-dragStart.x), Math.abs(pointerPos.y-dragStart.y));
+                } else if (activeTool === 'eyedropper' || activeTool === 'bucket') {
+                    ctx.beginPath(); ctx.arc(pointerPos.x+0.5, pointerPos.y+0.5, 2.2, 0, Math.PI*2); ctx.stroke();
+                } else if (brushShape === 'square') {
+                    ctx.strokeRect(pointerPos.x-brushSize+0.5, pointerPos.y-brushSize+0.5, brushSize*2, brushSize*2);
+                } else {
+                    ctx.beginPath(); ctx.arc(pointerPos.x+0.5, pointerPos.y+0.5, brushSize, 0, Math.PI*2); ctx.stroke();
+                }
+            }
+
+            if (frameCount % 6 === 0) {
+                document.getElementById('countDisplay').textContent = count;
+                if (inB(pointerPos.x, pointerPos.y)) {
+                    const i = idx(pointerPos.x, pointerPos.y), m = grid[i];
+                    document.getElementById('inspDot').style.background = MATS[m].hex;
+                    document.getElementById('inspName').textContent = MATS[m].name;
+                    document.getElementById('inspTemp').textContent = Math.round(temp[i]) + '°C';
+                }
+            }
+        }
+
+        function fireLaser(sx, sy) {
+            for (let x = sx + 1; x < GW; x++) {
+                const ni = idx(x, sy), nm = grid[ni];
+                if (nm === EMPTY || nm === LASER_BEAM) setCell(x, sy, LASER_BEAM);
+                else if (nm === GLASS || nm === CRYSTAL || nm === DIAMOND) continue;
+                else if (nm === C4 || nm === TNT) { explode(x, sy, 10, FIRE, SMOKE, 'Laser Ignition!'); break; }
+                else if (nm === NUKE) { explode(x, sy, 22, PLASMA, TOXIC, 'Laser + Nuke!'); break; }
+                else { temp[ni] += 130; if (MATS[nm].flam) setCell(x, sy, FIRE); else if (nm === SAND) setCell(x, sy, GLASS); break; }
+            }
+        }
+
+        function stepSimulation() {
+            updated.fill(0);
+            const l2r = (frameCount & 1) === 0;
+            const yStart = gravityDir === -1 ? 0 : GH - 1, yEnd = gravityDir === -1 ? GH : -1, yStep = gravityDir === -1 ? 1 : -1;
+
+            for (let y = yStart; y !== yEnd; y += yStep) {
+                for (let xi = 0; xi < GW; xi++) {
+                    const x = l2r ? xi : (GW - 1 - xi);
+                    const i = idx(x, y);
+                    if ((frameCount & 1) === 0) {
+                        let ts = temp[i]*4, n = 4;
+                        if (x > 0) { ts += temp[i-1]; n++; }
+                        if (x < GW-1) { ts += temp[i+1]; n++; }
+                        if (y > 0) { ts += temp[i-GW]; n++; }
+                        if (y < GH-1) { ts += temp[i+GW]; n++; }
+                        temp[i] = (ts/n)*0.992 + 22*0.008;
+                    }
+                    const m = grid[i];
+                    if (m === EMPTY || updated[i]) continue;
+
+                    // Electricity & Powered Tech
+                    if (m === BATTERY) charge[i] = 10;
+                    if (charge[i] > 0) {
+                        const c = charge[i];
+                        for (let d = 0; d < 4; d++) {
+                            const nx = x+DIRS[d][0], ny = y+DIRS[d][1];
+                            if (!inB(nx, ny)) continue;
+                            const ni = idx(nx, ny), nm = grid[ni];
+                            if (MATS[nm].cond && charge[ni] < c - 1) charge[ni] = c - 1;
+                            else if (nm === C4 || nm === TNT) explode(nx, ny, 9, FIRE, SMOKE, 'Electrical Detonation');
+                            else if (nm === NUKE) explode(nx, ny, 22, PLASMA, TOXIC, 'NUKE!');
+                            else if (nm === GUNPOWDER || nm === GASOLINE || nm === HYDROGEN) explode(nx, ny, 5, FIRE, SMOKE, 'Spark Ignition');
+                        }
+                        if (m === HEATER) {
+                            temp[i] = 650;
+                            if (Math.random() < 0.2) {
+                                const d = DIRS[(Math.random()*4)|0], nx = x+d[0], ny = y+d[1];
+                                if (inB(nx, ny)) {
+                                    const nm = grid[idx(nx, ny)];
+                                    if (nm === EMPTY) setCell(nx, ny, FIRE);
+                                    else if (nm === WATER || nm === SALTWATER) setCell(nx, ny, STEAM);
+                                    else if (nm === ICE || nm === SNOW) setCell(nx, ny, WATER);
+                                    else if (nm === CLAY) setCell(nx, ny, BRICK);
+                                }
+                            }
+                        } else if (m === COOLER) {
+                            temp[i] = -120;
+                            if (Math.random() < 0.22) {
+                                const d = DIRS[(Math.random()*4)|0], nx = x+d[0], ny = y+d[1];
+                                if (inB(nx, ny)) {
+                                    const nm = grid[idx(nx, ny)];
+                                    if (nm === WATER || nm === SALTWATER) setCell(nx, ny, ICE);
+                                    else if (nm === LAVA) setCell(nx, ny, OBSIDIAN);
+                                }
+                            }
+                        } else if (m === LASER && c >= 2) fireLaser(x, y);
+                        else if (m === PISTON && c >= 2 && y > 1 && grid[idx(x, y-1)] !== EMPTY && grid[idx(x, y-2)] === EMPTY) swap(idx(x, y-1), idx(x, y-2));
+                        if (m !== BATTERY) charge[i]--;
+                    }
+
+                    // Conveyor / Fan / Drain / Spawner
+                    if (m === CONV_R && y > 0 && grid[idx(x, y-1)] !== EMPTY && x+1 < GW && grid[idx(x+1, y-1)] === EMPTY) { swap(idx(x, y-1), idx(x+1, y-1)); continue; }
+                    if (m === CONV_L && y > 0 && grid[idx(x, y-1)] !== EMPTY && x-1 >= 0 && grid[idx(x-1, y-1)] === EMPTY) { swap(idx(x, y-1), idx(x-1, y-1)); continue; }
+                    if (m === FAN) {
+                        for (let fy = 1; fy <= 10; fy++) {
+                            if (y - fy < 1) break;
+                            const fi = idx(x, y - fy);
+                            if (grid[fi] !== EMPTY && MATS[grid[fi]].state !== 'solid' && Math.random() < 0.35 && grid[idx(x, y - fy - 1)] === EMPTY) swap(fi, idx(x, y - fy - 1));
+                        }
+                        continue;
+                    }
+                    if (m === VOID_DRAIN) {
+                        for (let d = 0; d < 4; d++) {
+                            const nx = x+DIRS[d][0], ny = y+DIRS[d][1];
+                            if (inB(nx, ny) && grid[idx(nx, ny)] !== DIAMOND && grid[idx(nx, ny)] !== VOID_DRAIN) grid[idx(nx, ny)] = EMPTY;
+                        }
+                        continue;
+                    }
+                    if (m === PIPE) {
+                        let mem = data[i];
+                        if (mem === 0 && y > 0) {
+                            const ab = grid[idx(x, y-1)];
+                            if (ab !== EMPTY && ab !== PIPE && ab !== DIAMOND && ab !== BLACK_HOLE) { data[i] = ab; mem = ab; }
+                        } else if (mem > 0 && Math.random() < 0.22) {
+                            const d = DIRS[(Math.random()*4)|0], nx = x+d[0], ny = y+d[1];
+                            if (inB(nx, ny) && grid[idx(nx, ny)] === EMPTY) setCell(nx, ny, mem);
+                        }
+                        continue;
+                    }
+                    if (m === BLACK_HOLE || m === WHITE_HOLE) {
+                        const r = 13, isB = m === BLACK_HOLE;
+                        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+                            if (!dx && !dy) continue;
+                            const nx = x+dx, ny = y+dy;
+                            if (!inB(nx, ny)) continue;
+                            const ni = idx(nx, ny), nm = grid[ni];
+                            if (nm === EMPTY || nm === BLACK_HOLE || nm === WHITE_HOLE) continue;
+                            if (isB && Math.abs(dx)<=1 && Math.abs(dy)<=1) grid[ni] = EMPTY;
+                            else if (Math.random() < 0.12) {
+                                const tx = isB ? nx - Math.sign(dx) : nx + Math.sign(dx), ty = isB ? ny - Math.sign(dy) : ny + Math.sign(dy);
+                                if (inB(tx, ty) && grid[idx(tx, ty)] === EMPTY) swap(ni, idx(tx, ty));
+                            }
+                        }
+                        continue;
+                    }
+                    if (m === SUPERNOVA) { explode(x, y, 24, PLASMA, SPARK, 'SUPERNOVA!'); continue; }
+                    if (m === PHOSPHORUS && Math.random() < 0.03) { setCell(x, y, FIRE); logReaction('Phosphorus Auto-Ignite'); continue; }
+                    if (m === SPONGE && data[i] < 6) {
+                        for (let d = 0; d < 4; d++) {
+                            const nx = x+DIRS[d][0], ny = y+DIRS[d][1];
+                            if (inB(nx, ny) && MATS[grid[idx(nx, ny)]].state === 'liquid' && Math.random() < 0.25) { grid[idx(nx, ny)] = EMPTY; data[i]++; }
+                        }
+                        continue;
+                    }
+                    if (m === CRYSTAL && Math.random() < 0.008) {
+                        const d = DIRS[(Math.random()*4)|0], nx = x+d[0], ny = y+d[1];
+                        if (inB(nx, ny) && (grid[idx(nx, ny)] === SALTWATER || grid[idx(nx, ny)] === WATER)) setCell(nx, ny, CRYSTAL);
+                        continue;
+                    }
+                    if (m === GRASS && Math.random() < 0.015) {
+                        const d = DIRS[(Math.random()*4)|0], nx = x+d[0], ny = y+d[1];
+                        if (inB(nx, ny) && grid[idx(nx, ny)] === DIRT) setCell(nx, ny, GRASS);
+                        continue;
+                    }
+                    if (m === VINE && Math.random() < 0.012 && y+1 < GH && grid[idx(x, y+1)] === EMPTY) { setCell(x, y+1, VINE); continue; }
+                    if (m === ALGAE && Math.random() < 0.012) {
+                        const d = DIRS[(Math.random()*4)|0], nx = x+d[0], ny = y+d[1];
+                        if (inB(nx, ny) && grid[idx(nx, ny)] === WATER) setCell(nx, ny, ALGAE);
+                        continue;
+                    }
+                    if (m === VIRUS && Math.random() < 0.04) {
+                        const d = DIRS[(Math.random()*4)|0], nx = x+d[0], ny = y+d[1];
+                        if (inB(nx, ny)) {
+                            const nm = grid[idx(nx, ny)];
+                            if (nm === BLEACH) grid[i] = EMPTY;
+                            else if (nm !== EMPTY && nm !== VIRUS && nm !== DIAMOND && nm !== GLASS && nm !== OBSIDIAN && nm !== BLACK_HOLE) setCell(nx, ny, VIRUS);
+                        }
+                        continue;
+                    }
+
+                    // Life
+                    if (m === FISH) {
+                        const dir = Math.random() < 0.5 ? -1 : 1, ny = y + (Math.random()<0.3 ? (Math.random()<0.5?-1:1) : 0);
+                        if (inB(x+dir, ny) && grid[idx(x+dir, ny)] === WATER) swap(i, idx(x+dir, ny));
+                        continue;
+                    }
+                    if (m === FIREFLY) {
+                        const nx = x + ((Math.random()*3-1)|0), ny = y + ((Math.random()*3-1)|0);
+                        if (inB(nx, ny) && grid[idx(nx, ny)] === EMPTY) swap(i, idx(nx, ny));
+                        continue;
+                    }
+                    if (m === ANT || m === TERMITE) {
+                        if (y+1 < GH && grid[idx(x, y+1)] === EMPTY) { swap(i, idx(x, y+1)); continue; }
+                        const nx = x + (Math.random()<0.5?-1:1), ny = y + (Math.random()<0.35?-1:0);
+                        if (inB(nx, ny)) {
+                            const ni = idx(nx, ny), nm = grid[ni];
+                            if (nm === EMPTY) swap(i, ni);
+                            else if (m === ANT && (nm === SAND || nm === DIRT) && Math.random()<0.3) { grid[ni] = EMPTY; swap(i, ni); }
+                            else if (m === TERMITE && (nm === WOOD || nm === CORK) && Math.random()<0.35) { grid[ni] = EMPTY; swap(i, ni); }
+                        }
+                        continue;
+                    }
+                    if (m === FIREWORK) {
+                        data[i]--;
+                        if (data[i] <= 0 || (y > 0 && grid[idx(x, y-1)] !== EMPTY && grid[idx(x, y-1)] !== FIRE)) { setCell(x, y, EMPTY); explodeFirework(x, y); continue; }
+                        if (y > 0 && grid[idx(x, y-1)] === EMPTY) {
+                            if (Math.random()<0.4 && y+1<GH && grid[idx(x, y+1)]===EMPTY) setCell(x, y+1, FIRE);
+                            swap(i, idx(x, y-1));
+                        }
+                        continue;
+                    }
+
+                    // Gases & Fire
+                    if (MATS[m].state === 'gas' || MATS[m].state === 'energy') {
+                        if (m !== HYDROGEN && m !== METHANE && m !== OXYGEN && m !== HELIUM && m !== PROPANE) {
+                            data[i]--;
+                            if (data[i] <= 0) {
+                                if (m === FIRE && Math.random()<0.28) setCell(x, y, SMOKE);
+                                else if (m === STEAM && Math.random()<0.12) setCell(x, y, WATER);
+                                else grid[i] = EMPTY;
+                                continue;
+                            }
+                        }
+                        for (let d = 0; d < 4; d++) {
+                            const nx = x+DIRS[d][0], ny = y+DIRS[d][1];
+                            if (!inB(nx, ny)) continue;
+                            const ni = idx(nx, ny), nm = grid[ni];
+                            if (nm === EMPTY) continue;
+                            if (m === FIRE || m === SPARK || m === PLASMA) {
+                                if (nm === WATER || nm === SALTWATER) { if (m === FIRE) { setCell(x, y, STEAM); setCell(nx, ny, STEAM); } }
+                                else if (nm === ICE || nm === SNOW) setCell(nx, ny, WATER);
+                                else if (nm === CLAY) setCell(nx, ny, BRICK);
+                                else if (nm === GOLD_DUST) setCell(nx, ny, MOLTEN_GOLD);
+                                else if (nm === C4 || nm === TNT) explode(nx, ny, 9, FIRE, SMOKE, 'Explosion!');
+                                else if (nm === NUKE) explode(nx, ny, 22, PLASMA, TOXIC, 'NUKE!');
+                                else if (nm === FLOUR) explode(nx, ny, 7, FIRE, SMOKE, 'Dust Explosion!');
+                                else if (nm === GUNPOWDER || nm === GASOLINE || nm === HYDROGEN || nm === METHANE || nm === PROPANE) explode(nx, ny, 5, FIRE, SMOKE, 'Combustion!');
+                                else if (nm === THERMITE) { setCell(nx, ny, LAVA); logReaction('Thermite → Lava'); }
+                                else if (nm === OXYGEN) setCell(nx, ny, FIRE);
+                                else if (MATS[nm].flam && Math.random() < MATS[nm].flam) setCell(nx, ny, FIRE);
+                                else if (m === SPARK && MATS[nm].cond) charge[ni] = 9;
+                            } else if (m === ACID_GAS && nm !== GLASS && nm !== DIAMOND && Math.random()<0.08) setCell(nx, ny, EMPTY);
+                        }
+                        if (m !== SPARK && m !== LASER_BEAM) {
+                            const dy = MATS[m].d > 0 ? 1 : -1;
+                            const nx = x + ((Math.random()*3-1)|0), ny = y + dy;
+                            if (inB(nx, ny) && grid[idx(nx, ny)] === EMPTY) swap(i, idx(nx, ny));
+                            else if ((y === 0 || y === GH-1) && Math.random()<0.15) grid[i] = EMPTY;
+                        }
+                        continue;
+                    }
+
+                    // Key Reactions
+                    if (m === MOLTEN_GOLD) { data[i]--; if (data[i]<=0) { setCell(x, y, GOLD_DUST); continue; } }
+                    if (m === METEOR && y+1 < GH && grid[idx(x, y+1)] !== EMPTY && grid[idx(x, y+1)] !== METEOR) { explode(x, y, 7, FIRE, SMOKE, 'Meteor Impact!'); continue; }
+                    if (m === SODIUM || m === POTASSIUM) {
+                        for (let d = 0; d < 4; d++) {
+                            const nx = x+DIRS[d][0], ny = y+DIRS[d][1];
+                            if (inB(nx, ny) && (grid[idx(nx, ny)] === WATER || grid[idx(nx, ny)] === SALTWATER)) {
+                                explode(x, y, m === POTASSIUM ? 8 : 6, m === POTASSIUM ? PLASMA : FIRE, HYDROGEN, m === POTASSIUM ? 'Potassium + Water!' : 'Sodium + Water!');
+                                break;
+                            }
+                        }
+                    }
+                    if (m === LIME) {
+                        for (let d = 0; d < 4; d++) {
+                            const nx = x+DIRS[d][0], ny = y+DIRS[d][1];
+                            if (inB(nx, ny) && grid[idx(nx, ny)] === WATER) { setCell(nx, ny, STEAM); temp[i] = 180; logReaction('Lime + Water → Steam'); break; }
+                        }
+                    }
+                    if (m === ACID) {
+                        for (let d = 0; d < 4; d++) {
+                            const nx = x+DIRS[d][0], ny = y+DIRS[d][1];
+                            if (!inB(nx, ny)) continue;
+                            const nm = grid[idx(nx, ny)];
+                            if (nm === BLEACH) { setCell(x, y, WATER); setCell(nx, ny, SALT); logReaction('Acid Neutralized!'); break; }
+                            if (nm !== EMPTY && nm !== ACID && nm !== GLASS && nm !== DIAMOND && nm !== OBSIDIAN && nm !== TOXIC && Math.random()<0.08) {
+                                setCell(nx, ny, Math.random()<0.55 ? TOXIC : EMPTY); if (Math.random()<0.4) setCell(x, y, EMPTY); break;
+                            }
+                        }
+                    }
+                    if (m === LAVA) {
+                        for (let d = 0; d < 4; d++) {
+                            const nx = x+DIRS[d][0], ny = y+DIRS[d][1];
+                            if (!inB(nx, ny)) continue;
+                            const nm = grid[idx(nx, ny)];
+                            if (nm === WATER || nm === SALTWATER || nm === NITROGEN) { setCell(x, y, OBSIDIAN); setCell(nx, ny, STEAM); logReaction('Lava → Obsidian'); break; }
+                            else if (nm === SAND) setCell(nx, ny, GLASS);
+                            else if (nm === ICE || nm === SNOW) setCell(nx, ny, WATER);
+                            else if (MATS[nm].flam && Math.random() < MATS[nm].flam*2) setCell(nx, ny, FIRE);
+                        }
+                    }
+                    if (m === NITROGEN || m === FROST) {
+                        for (let d = 0; d < 4; d++) {
+                            const nx = x+DIRS[d][0], ny = y+DIRS[d][1];
+                            if (!inB(nx, ny)) continue;
+                            const nm = grid[idx(nx, ny)];
+                            if (nm === WATER || nm === SALTWATER) setCell(nx, ny, ICE);
+                            else if (nm === LAVA) { setCell(nx, ny, OBSIDIAN); setCell(x, y, STEAM); break; }
+                        }
+                    }
+                    if (m === WATER) {
+                        for (let d = 0; d < 4; d++) {
+                            const nx = x+DIRS[d][0], ny = y+DIRS[d][1];
+                            if (!inB(nx, ny)) continue;
+                            const nm = grid[idx(nx, ny)];
+                            if (nm === SALT && Math.random()<0.15) { setCell(x, y, SALTWATER); setCell(nx, ny, EMPTY); break; }
+                            else if (nm === DIRT && Math.random()<0.08) { setCell(nx, ny, MUD); break; }
+                            else if (nm === STEEL && Math.random()<0.008) { setCell(nx, ny, RUST); break; }
+                        }
+                    }
+
+                    // Gravity (Powders & Liquids)
+                    const meta = MATS[m];
+                    if ((meta.state === 'powder' || meta.state === 'liquid') && gravityDir !== 0) {
+                        const ny = y + gravityDir;
+                        if (ny >= 0 && ny < GH) {
+                            const bi = idx(x, ny), b = grid[bi];
+                            if (b === EMPTY || (MATS[b].d < meta.d && MATS[b].state !== 'solid')) { swap(i, bi); continue; }
+                            const dir = Math.random()<0.5?-1:1;
+                            for (const dx of [dir, -dir]) {
+                                const di = idx(x+dx, ny);
+                                if (inB(x+dx, ny) && (grid[di] === EMPTY || (MATS[grid[di]].d < meta.d && MATS[grid[di]].state !== 'solid'))) { swap(i, di); break; }
+                            }
+                            if (updated[i]) continue;
+                        }
+                        if (meta.state === 'liquid' && Math.random() < (m === HONEY ? 0.1 : (m === SLIME ? 0.25 : 0.9))) {
+                            const sx = x + (Math.random()<0.5?-1:1);
+                            if (inB(sx, y) && grid[idx(sx, y)] === EMPTY) swap(i, idx(sx, y));
+                        }
+                    }
+                }
+            }
+        }
+
+        function drawPoint(cx, cy) {
+            const mat = (isRightClick || activeTool === 'erase') ? EMPTY : activeMat;
+            const r = brushSize, r2 = r * r;
+            const spray = activeTool === 'spray';
+            for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+                if (brushShape === 'circle' && dx*dx + dy*dy > r2) continue;
+                if (spray && Math.random() > 0.25) continue;
+                const x = cx+dx, y = cy+dy;
+                if (!inB(x, y)) continue;
+                if (mat === EMPTY) grid[idx(x, y)] = EMPTY;
+                else if (MATS[mat].state === 'solid' || grid[idx(x, y)] === EMPTY) setCell(x, y, mat);
+            }
+        }
+        function drawLine(x0, y0, x1, y1) {
+            const dx = Math.abs(x1-x0), dy = Math.abs(y1-y0), sx = x0<x1?1:-1, sy = y0<y1?1:-1;
+            let err = dx - dy;
+            while (true) {
+                drawPoint(x0, y0);
+                if (x0 === x1 && y0 === y1) break;
+                const e2 = 2 * err;
+                if (e2 > -dy) { err -= dy; x0 += sx; }
+                if (e2 < dx) { err += dx; y0 += sy; }
+            }
+        }
+        function drawRect(x0, y0, x1, y1) {
+            const mat = isRightClick ? EMPTY : activeMat;
+            for (let y = Math.min(y0,y1); y <= Math.max(y0,y1); y++)
+                for (let x = Math.min(x0,x1); x <= Math.max(x0,x1); x++)
+                    if (inB(x, y)) setCell(x, y, mat);
+        }
+
+        // 10 Rich Presets
+        function loadPreset(name) {
+            pushUndo();
+            grid.fill(EMPTY); data.fill(0); charge.fill(0); temp.fill(22);
+            if (name === 'volcano') {
+                for (let y = 70; y < GH; y++) {
+                    const hw = 14 + (y - 70) * 1.05;
+                    for (let x = Math.floor(GW/2-hw); x <= Math.floor(GW/2+hw); x++) if (Math.abs(x-GW/2) > 9) setCell(x, y, STONE);
+                }
+                for (let x = GW/2-7; x <= GW/2+7; x++) { setCell(x, GH-5, PIPE, LAVA); for (let y = 78; y < GH-6; y++) setCell(x, y, LAVA); }
+                for (let y = GH-20; y < GH-1; y++) { for (let x = 8; x < 55; x++) setCell(x, y, WATER); for (let x = GW-55; x < GW-8; x++) setCell(x, y, WATER); }
+            } else if (name === 'chemlab') {
+                for (let b = 0; b < 3; b++) {
+                    const bx = 40 + b*70;
+                    for (let y = 100; y < 155; y++) { setCell(bx, y, GLASS); setCell(bx+34, y, GLASS); }
+                    for (let x = bx; x <= bx+34; x++) setCell(x, 155, GLASS);
+                    for (let y = 115; y < 154; y++) for (let x = bx+2; x < bx+33; x++) setCell(x, y, b===0?ACID:(b===1?SALTWATER:OIL));
+                }
+                for (let x = 116; x < 138; x++) setCell(x, 153, CRYSTAL);
+                for (let x = 48; x < 68; x++) for (let y = 40; y < 52; y++) setCell(x, y, STEEL);
+                for (let x = 185; x < 208; x++) for (let y = 40; y < 52; y++) setCell(x, y, THERMITE);
+                setCell(196, 36, SPARK);
+            } else if (name === 'circuit') {
+                for (let y = 80; y <= 85; y++) for (let x = 25; x <= 33; x++) setCell(x, y, BATTERY);
+                for (let x = 34; x <= 155; x++) { setCell(x, 82, WIRE); setCell(x, 83, WIRE); }
+                for (let x = 58; x <= 140; x += 26) {
+                    for (let y = 66; y <= 81; y++) setCell(x, y, WIRE);
+                    for (let dy = 59; dy <= 65; dy++) for (let dx = -3; dx <= 3; dx++) setCell(x+dx, dy, LED);
+                }
+                for (let y = 78; y <= 86; y++) setCell(157, y, LASER);
+                for (let y = 68; y <= 98; y++) for (let x = 220; x <= 230; x++) setCell(x, y, C4);
+            } else if (name === 'terrarium') {
+                for (let x = 30; x < GW-30; x++) { setCell(x, GH-12, CONCRETE); setCell(x, 20, GLASS); }
+                for (let y = 20; y < GH-12; y++) { setCell(30, y, GLASS); setCell(GW-30, y, GLASS); }
+                for (let x = 32; x < GW-32; x++) { for (let y = GH-34; y < GH-12; y++) setCell(x, y, DIRT); setCell(x, GH-35, GRASS); }
+                for (let x = 90; x < 170; x++) for (let y = GH-24; y < GH-12; y++) setCell(x, y, WATER);
+                for (let i = 0; i < 6; i++) setCell(105 + i*10, GH-18, FISH);
+                for (let i = 0; i < 12; i++) setCell(50 + i*14, 42, FIREFLY);
+                for (let x = 60; x < 200; x += 28) setCell(x, 24, VINE);
+            } else if (name === 'fireworks') {
+                for (let x = 35; x < GW-35; x += 26) setCell(x, GH-4, PIPE, FIREWORK);
+            } else if (name === 'acidbath') {
+                for (let x = 40; x < GW-40; x++) for (let y = 120; y < 168; y++) setCell(x, y, ACID);
+                for (let x = 55; x < GW-55; x++) { setCell(x, 169, GLASS); setCell(x, 50, STEEL); setCell(x, 51, STEEL); }
+                for (let x = 65; x < GW-65; x += 24) setCell(x, 28, PIPE, STEEL);
+            } else if (name === 'blackhole') {
+                for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) setCell(130+dx, 90+dy, BLACK_HOLE);
+                for (let a = 0; a < Math.PI*2; a += 0.025) {
+                    const rx = Math.round(130 + Math.cos(a)*54), ry = Math.round(90 + Math.sin(a)*38);
+                    setCell(rx, ry, a < 2 ? GOLD_DUST : (a < 4 ? MERCURY : FIREFLY));
+                }
+            } else if (name === 'cryo') {
+                for (let x = 20; x < 110; x++) for (let y = 100; y < 160; y++) setCell(x, y, WATER);
+                for (let x = 150; x < 240; x++) for (let y = 100; y < 160; y++) setCell(x, y, NITROGEN);
+                for (let x = 120; x < 140; x++) for (let y = 20; y < 40; y++) setCell(x, y, LAVA);
+            } else if (name === 'flourmill') {
+                for (let x = 40; x < 220; x++) for (let y = 30; y < 90; y += 2) if (Math.random() < 0.45) setCell(x, y, FLOUR);
+                setCell(130, 145, FIRE); setCell(131, 145, FIRE);
+            } else if (name === 'sodium') {
+                for (let x = 30; x < 230; x++) for (let y = 125; y < 168; y++) setCell(x, y, WATER);
+                for (let x = 50; x < 110; x += 4) for (let y = 35; y < 55; y += 4) setCell(x, y, SODIUM);
+                for (let x = 150; x < 210; x += 4) for (let y = 35; y < 55; y += 4) setCell(x, y, POTASSIUM);
+            }
+        }
+
+        // Right Sidebar Rendering + Info Card
+        const catTabsEl = document.getElementById('categoryTabs');
+        const matGridEl = document.getElementById('materialGrid');
+        const matSearchEl = document.getElementById('matSearch');
+
+        function updateInfoCard(id) {
+            const m = MATS[id];
+            if (!m) return;
+            document.getElementById('cardSwatch').style.background = m.hex;
+            document.getElementById('cardSwatch').style.boxShadow = m.glow ? `0 0 10px ${m.hex}` : 'none';
+            document.getElementById('cardName').textContent = m.name;
+            document.getElementById('cardMeta').textContent = `${m.state.toUpperCase()} • Density ${m.d}`;
+            document.getElementById('cardCat').textContent = m.cat;
+            document.getElementById('cardTemps').textContent = `Melt: ${m.melt} • Boil: ${m.boil}`;
+            document.getElementById('cardHint').textContent = m.hint || 'Interactive sandbox material.';
+        }
+
+        function renderSidebar() {
+            const q = (matSearchEl.value || '').trim().toLowerCase();
+            catTabsEl.innerHTML = '';
+            CATEGORIES.forEach(c => {
+                const btn = document.createElement('button');
+                btn.className = `cat-chip py-1 px-1 rounded-lg text-[10px] font-bold tracking-wide truncate ${activeCat === c.id && !q ? 'active' : 'text-slate-400'}`;
+                btn.textContent = c.label;
+                btn.onclick = () => { matSearchEl.value = ''; activeCat = c.id; renderSidebar(); };
+                catTabsEl.appendChild(btn);
+            });
+
+            matGridEl.innerHTML = '';
+            Object.entries(MATS).forEach(([idStr, m]) => {
+                const id = Number(idStr);
+                if (m.cat === 'none') return;
+                if (q) { if (!m.name.toLowerCase().includes(q) && !m.cat.toLowerCase().includes(q)) return; }
+                else if (activeCat !== 'All' && m.cat !== activeCat) return;
+
+                const btn = document.createElement('button');
+                btn.className = `mat-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1.5 text-slate-200 truncate ${activeMat === id && activeTool === 'brush' ? 'active' : ''}`;
+                btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-sm border border-white/25 shrink-0 ${m.glow ? 'shadow-[0_0_7px_' + m.hex + ']' : ''}" style="background:${m.hex}"></span><span class="truncate">${m.name}</span>`;
+                btn.onclick = () => {
+                    activeMat = id; setTool('brush'); updateInfoCard(id); renderSidebar();
+                };
+                matGridEl.appendChild(btn);
+            });
+        }
+        matSearchEl.addEventListener('input', renderSidebar);
+
+        function setTool(tool) {
+            activeTool = tool;
+            document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+        }
+
+        // Pointer Events
+        function getGridPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const cx = e.touches ? e.touches[0].clientX : e.clientX, cy = e.touches ? e.touches[0].clientY : e.clientY;
+            const scale = Math.min(rect.width / GW, rect.height / GH);
+            const offX = (rect.width - GW * scale) / 2, offY = (rect.height - GH * scale) / 2;
+            return { x: Math.floor((cx - rect.left - offX) / scale), y: Math.floor((cy - rect.top - offY) / scale) };
+        }
+        function onDown(e) {
+            isRightClick = e.button === 2;
+            const p = getGridPos(e); pointerPos = p;
+            if (!inB(p.x, p.y)) return;
+            if (activeTool === 'eyedropper') {
+                const pick = grid[idx(p.x, p.y)];
+                if (pick !== EMPTY && MATS[pick].cat !== 'none') {
+                    activeMat = pick; activeCat = MATS[pick].cat; setTool('brush'); updateInfoCard(pick); renderSidebar(); showToast(`Picked: ${MATS[pick].name}`);
+                }
+                return;
+            }
+            if (activeTool === 'bucket') { pushUndo(); floodFill(p.x, p.y, isRightClick ? EMPTY : activeMat); return; }
+            pushUndo(); isDrawing = true;
+            if (activeTool === 'line' || activeTool === 'rect' || e.shiftKey) dragStart = { x: p.x, y: p.y };
+            else drawPoint(p.x, p.y);
+        }
+        function onMove(e) {
+            const p = getGridPos(e); pointerPos = p;
+            if (isDrawing && !dragStart) drawPoint(p.x, p.y);
+        }
+        function onUp() {
+            if (dragStart && pointerPos.x >= 0) {
+                if (activeTool === 'rect') drawRect(dragStart.x, dragStart.y, pointerPos.x, pointerPos.y);
+                else drawLine(dragStart.x, dragStart.y, pointerPos.x, pointerPos.y);
+                dragStart = null;
+            }
+            isDrawing = false; isRightClick = false;
+        }
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+        canvas.addEventListener('mousedown', onDown); window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+        canvas.addEventListener('mouseleave', () => { pointerPos = { x: -1, y: -1 }; });
+        canvas.addEventListener('touchstart', e => { e.preventDefault(); onDown(e); }, { passive: false });
+        canvas.addEventListener('touchmove', e => { e.preventDefault(); onMove(e); }, { passive: false });
+        window.addEventListener('touchend', onUp);
+        canvas.addEventListener('wheel', e => {
+            e.preventDefault(); brushSize = Math.max(1, Math.min(16, brushSize + (e.deltaY < 0 ? 1 : -1)));
+            document.getElementById('brushSlider').value = brushSize; document.getElementById('brushVal').textContent = brushSize;
+        }, { passive: false });
+
+        // UI Wiring
+        document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+        document.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => {
+            brushShape = b.dataset.shape;
+            document.querySelectorAll('[data-shape]').forEach(x => x.classList.toggle('active', x === b));
+        });
+        document.getElementById('brushSlider').addEventListener('input', e => { brushSize = Number(e.target.value); document.getElementById('brushVal').textContent = brushSize; });
+        document.getElementById('speedSlider').addEventListener('input', e => { simSpeed = Number(e.target.value); document.getElementById('speedVal').textContent = simSpeed.toFixed(1) + 'x'; });
+        const gravityBtn = document.getElementById('gravityBtn');
+        function cycleGravity() {
+            gravityDir = gravityDir === 1 ? 0 : (gravityDir === 0 ? -1 : 1);
+            gravityBtn.textContent = gravityDir === 1 ? '↓ Grav' : (gravityDir === 0 ? '⊙ Zero-G' : '↑ Rev-G');
+        }
+        gravityBtn.onclick = cycleGravity;
+        const thermalBtn = document.getElementById('thermalBtn');
+        function toggleThermal() {
+            thermalView = !thermalView;
+            thermalBtn.classList.toggle('text-amber-300', thermalView);
+            thermalBtn.classList.toggle('border-amber-400/50', thermalView);
+            thermalBtn.classList.toggle('bg-amber-500/20', thermalView);
+        }
+        thermalBtn.onclick = toggleThermal;
+        const playIcon = document.getElementById('playPauseIcon');
+        function togglePause() { isPaused = !isPaused; playIcon.textContent = isPaused ? '▶' : '⏸'; }
+        document.getElementById('playPauseBtn').onclick = togglePause;
+        document.getElementById('stepBtn').onclick = () => { if (!isPaused) togglePause(); stepSimulation(); render(); };
+        document.getElementById('undoBtn').onclick = () => { if (!undoStack.length) return; redoStack.push(new Uint8Array(grid)); grid.set(undoStack.pop()); updateUndoBtns(); };
+        document.getElementById('redoBtn').onclick = () => { if (!redoStack.length) return; undoStack.push(new Uint8Array(grid)); grid.set(redoStack.pop()); updateUndoBtns(); };
+        document.getElementById('clearBtn').onclick = () => { pushUndo(); grid.fill(EMPTY); data.fill(0); charge.fill(0); temp.fill(22); };
+        document.getElementById('presetSelect').addEventListener('change', e => { if (e.target.value) { loadPreset(e.target.value); e.target.value = ''; } });
+        document.getElementById('saveBtn').onclick = () => { localStorage.setItem('alchemist_pro_save', JSON.stringify(Array.from(grid))); showToast('Snapshot saved!'); };
+        document.getElementById('loadBtn').onclick = () => {
+            const raw = localStorage.getItem('alchemist_pro_save');
+            if (!raw) return showToast('No snapshot found.');
+            const arr = JSON.parse(raw);
+            if (arr.length === SIZE) { pushUndo(); grid.set(arr); charge.fill(0); showToast('Snapshot loaded!'); }
+        };
+        document.getElementById('pngBtn').onclick = () => {
+            const a = document.createElement('a'); a.download = 'alchemists-sandbox.png'; a.href = canvas.toDataURL('image/png'); a.click(); showToast('PNG saved!');
+        };
+        const sidebarEl = document.getElementById('elementsSidebar');
+        document.getElementById('toggleSidebarBtn').onclick = () => sidebarEl.classList.toggle('translate-x-full');
+
+        const helpModal = document.getElementById('helpModal');
+        document.getElementById('helpBtn').onclick = () => { helpModal.classList.remove('hidden'); helpModal.classList.add('flex'); };
+        document.getElementById('closeHelpBtn').onclick = () => { helpModal.classList.add('hidden'); helpModal.classList.remove('flex'); };
+        helpModal.addEventListener('click', e => { if (e.target === helpModal) { helpModal.classList.add('hidden'); helpModal.classList.remove('flex'); } });
+
+        window.addEventListener('keydown', e => {
+            if (document.activeElement === matSearchEl) return;
+            if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+            else if (e.key.toLowerCase() === 'r') toggleThermal();
+            else if (e.key.toLowerCase() === 'g') cycleGravity();
+            else if (e.key === '+' || e.key === '=') { brushSize = Math.min(16, brushSize+1); document.getElementById('brushSlider').value = brushSize; document.getElementById('brushVal').textContent = brushSize; }
+            else if (e.key === '-') { brushSize = Math.max(1, brushSize-1); document.getElementById('brushSlider').value = brushSize; document.getElementById('brushVal').textContent = brushSize; }
+            else if (e.key.toLowerCase() === 'b') setTool('brush');
+            else if (e.key.toLowerCase() === 'e') setTool('erase');
+            else if (e.key.toLowerCase() === 'i') setTool('eyedropper');
+            else if (e.key.toLowerCase() === 'l') setTool('line');
+            else if (e.key.toLowerCase() === 'f') setTool('bucket');
+            else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); document.getElementById('undoBtn').click(); }
+            else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); document.getElementById('redoBtn').click(); }
+            else if (e.key === '?') document.getElementById('helpBtn').click();
+        });
+
+        let lastTime = performance.now(), fpsFrames = 0;
+        const fpsDisplay = document.getElementById('fpsDisplay');
+        function loop(now) {
+            if (isDrawing && !dragStart && pointerPos.x >= 0) drawPoint(pointerPos.x, pointerPos.y);
+            if (!isPaused) {
+                speedAccum += simSpeed;
+                while (speedAccum >= 1) { stepSimulation(); speedAccum -= 1; }
+            }
+            render();
+            frameCount++; fpsFrames++;
+            if (now - lastTime >= 1000) { fpsDisplay.textContent = fpsFrames; fpsFrames = 0; lastTime = now; }
+            requestAnimationFrame(loop);
+        }
+
+        window.onload = () => {
+            renderSidebar();
+            updateInfoCard(activeMat);
+            updateUndoBtns();
+            loadPreset('volcano');
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>
